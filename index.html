@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five-Minute Forecast — Solana 5m Prediction Terminal</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #121722; --panel2: #171e2d; --line: #232c40;
+    --text: #dbe2f0; --muted: #8494b3; --green: #2fd68a; --red: #ff5c6c;
+    --gold: #ffc857; --blue: #4da3ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+           padding: 12px 18px; background: var(--panel);
+           border-bottom: 1px solid var(--line); position: sticky; top: 0;
+           z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--gold); }
+  .tag { color: var(--muted); font-size: 12px; border: 1px solid var(--line);
+         border-radius: 20px; padding: 2px 10px; }
+  .player { margin-left: auto; display: flex; gap: 16px; align-items: center;
+            flex-wrap: wrap; }
+  .stat b { display: block; font-size: 16px; }
+  .stat small { color: var(--muted); text-transform: uppercase;
+               font-size: 10px; letter-spacing: .6px; }
+  .credits b { color: var(--gold); }
+  button { cursor: pointer; border: 1px solid var(--line); background:
+           var(--panel2); color: var(--text); border-radius: 8px;
+           padding: 7px 12px; font-size: 13px; }
+  button:hover { border-color: var(--blue); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+             margin-bottom: 14px; }
+  .toolbar .lbl { color: var(--muted); font-size: 12px;
+                  text-transform: uppercase; letter-spacing: .6px; }
+  .chip.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  input[type=number], input[type=text] { background: var(--panel);
+    border: 1px solid var(--line); color: var(--text); border-radius: 8px;
+    padding: 7px 9px; width: 90px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill,
+          minmax(370px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line);
+          border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; word-break: break-word; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .price { font-size: 22px; font-weight: 600; margin: 6px 0 0; }
+  .chg.up { color: var(--green); } .chg.down { color: var(--red); }
+  canvas.spark { width: 100%; height: 64px; display: block; margin: 8px 0 4px;
+                 background: #0d1119; border-radius: 8px; }
+  .bar { height: 6px; background: #0d1119; border-radius: 4px;
+         overflow: hidden; margin: 8px 0 4px; }
+  .bar i { display: block; height: 100%; background: var(--blue); }
+  .roundline { display: flex; justify-content: space-between; font-size: 12px;
+               color: var(--muted); }
+  .roundline b { color: var(--text); }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+           margin-top: 10px; }
+  .side { border-radius: 10px; padding: 10px; text-align: center;
+          border: 1px solid var(--line); }
+  .side.up { background: rgba(47,214,138,.08); }
+  .side.down { background: rgba(255,92,108,.08); }
+  .side .tot { font-size: 17px; font-weight: 700; }
+  .side .mult { color: var(--muted); font-size: 12px; }
+  .side button { width: 100%; margin-top: 8px; font-weight: 700; }
+  .btn-up { background: var(--green); color: #06281a; border: none; }
+  .btn-down { background: var(--red); color: #33060b; border: none; }
+  .signal { margin-top: 10px; border-top: 1px dashed var(--line);
+            padding-top: 8px; font-size: 12px; }
+  .badge { border-radius: 12px; padding: 1px 9px; font-weight: 700;
+           font-size: 11px; }
+  .badge.watch { background: rgba(47,214,138,.15); color: var(--green); }
+  .badge.skip { background: rgba(132,148,179,.15); color: var(--muted); }
+  .signal details { margin-top: 6px; color: var(--muted); }
+  .signal li { margin: 2px 0; }
+  .mybets, .lastround { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .mybets b, .lastround b { color: var(--text); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+          margin-top: 16px; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+           border-radius: 12px; padding: 14px; }
+  .panel h3 { margin: 0 0 10px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid
+           var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 11px;
+       text-transform: uppercase; letter-spacing: .5px; }
+  .feed { font-size: 12.5px; }
+  .feed div { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .won { color: var(--green); } .lost { color: var(--red); }
+  .refunded { color: var(--muted); }
+  footer { color: var(--muted); font-size: 12px; text-align: center;
+           padding: 18px; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+           background: var(--panel2); border: 1px solid var(--blue);
+           color: var(--text); padding: 9px 16px; border-radius: 10px;
+           display: none; z-index: 9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Five-Minute <span>Forecast</span></h1>
+  <span class="tag">Solana pools · live prices · play credits only — no wallet, no real money</span>
+  <div class="player">
+    <div class="stat"><small>Player</small><b id="p-name">…</b></div>
+    <div class="stat credits"><small>Play credits</small><b id="p-balance">…</b></div>
+    <div class="stat"><small>Score</small><b id="p-score">…</b></div>
+    <div class="stat"><small>Streak</small><b id="p-streak">…</b></div>
+    <div class="stat"><small>W / L</small><b id="p-wl">…</b></div>
+    <button id="btn-name">Rename</button>
+    <button id="btn-faucet" style="display:none">Claim 1,000 faucet</button>
+  </div>
+</header>
+<main>
+  <div class="toolbar">
+    <span class="lbl">Stake per bet</span>
+    <button class="chip" data-amt="10">10</button>
+    <button class="chip on" data-amt="25">25</button>
+    <button class="chip" data-amt="50">50</button>
+    <button class="chip" data-amt="100">100</button>
+    <input type="number" id="custom-amt" min="1" placeholder="custom">
+    <span class="lbl" id="round-info"></span>
+  </div>
+  <div id="warm" class="panel" style="display:none">
+    Warming up — discovering liquid Solana pools and fetching first prices…
+  </div>
+  <section class="grid" id="markets"></section>
+  <section class="cols">
+    <div class="panel">
+      <h3>Leaderboard</h3>
+      <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>W/L</th>
+      <th>Best streak</th><th>Credits</th></tr></thead>
+      <tbody id="board"></tbody></table>
+    </div>
+    <div class="panel">
+      <h3>Settlement history</h3>
+      <div class="feed" id="history"></div>
+      <h3 style="margin-top:14px">My recent bets</h3>
+      <div class="feed" id="mybets"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  Prices: CoinGecko onchain API (GeckoTerminal). Signals: LongTail Scout's
+  published 7-rule scoring — research colour, not financial advice.
+  Winners split the losing side's pool; a one-sided round pays a fixed
+  1.9× covered by the house. Prices equal at settlement = full refund.
+</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+let stake = 25;
+let lastState = null;
+let clockOffset = 0; // server epoch - client epoch
+
+const $ = (id) => document.getElementById(id);
+
+function fmtPrice(p) {
+  if (p === null || p === undefined) return "—";
+  if (p >= 1000) return p.toLocaleString("en-US", {maximumFractionDigits: 2});
+  if (p >= 1) return p.toFixed(4);
+  if (p >= 0.01) return p.toFixed(6);
+  return p.toPrecision(4);
+}
+function fmtUsd(v) {
+  if (v === null || v === undefined) return "n/a";
+  if (v >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
+  if (v >= 1e3) return "$" + (v / 1e3).toFixed(1) + "k";
+  return "$" + v.toFixed(0);
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3200);
+}
+async function post(path, payload) {
+  const r = await fetch(path, {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "request failed");
+  return data;
+}
+async function bet(pool, side) {
+  try {
+    await post("/api/bet", {pool, side, amount: stake});
+    toast("Bet placed: " + stake + " on " + side);
+    refresh();
+  } catch (e) { toast(e.message); }
+}
+function drawSpark(canvas, history, startPrice) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  if (!history || history.length < 2) {
+    ctx.fillStyle = "#8494b3"; ctx.font = "11px sans-serif";
+    ctx.fillText("collecting prices…", 8, h / 2); return;
+  }
+  const prices = history.map(p => p[1]);
+  let lo = Math.min(...prices), hi = Math.max(...prices);
+  if (startPrice) { lo = Math.min(lo, startPrice); hi = Math.max(hi, startPrice); }
+  const pad = (hi - lo) * 0.12 || hi * 0.01 || 1;
+  lo -= pad; hi += pad;
+  const X = i => i / (prices.length - 1) * (w - 4) + 2;
+  const Y = p => h - 4 - (p - lo) / (hi - lo) * (h - 8);
+  const rising = prices[prices.length - 1] >= prices[0];
+  ctx.beginPath();
+  prices.forEach((p, i) => i ? ctx.lineTo(X(i), Y(p)) : ctx.moveTo(X(i), Y(p)));
+  ctx.strokeStyle = rising ? "#2fd68a" : "#ff5c6c"; ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.lineTo(X(prices.length - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
+  ctx.fillStyle = rising ? "rgba(47,214,138,.10)" : "rgba(255,92,108,.10)";
+  ctx.fill();
+  if (startPrice) {
+    ctx.beginPath(); ctx.setLineDash([4, 4]);
+    ctx.moveTo(0, Y(startPrice)); ctx.lineTo(w, Y(startPrice));
+    ctx.strokeStyle = "#ffc857"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffc857"; ctx.font = "10px sans-serif";
+    ctx.fillText("round start", 6, Y(startPrice) - 3);
+  }
+}
+function marketCard(m) {
+  const r = m.round;
+  const chg = m.price_change_h24_pct;
+  const sig = m.signal;
+  const myBets = r.my_bets.map(b =>
+    `<div><b>${b.amount}</b> on <b>${b.side}</b> — ${b.status}</div>`).join("");
+  const last = m.last_round ? `<div class="lastround">Last round:
+    <b class="${m.last_round.result === 'UP' ? 'won' : m.last_round.result === 'DOWN' ? 'lost' : ''}">${m.last_round.result}</b>
+    ${fmtPrice(m.last_round.start_price)} → ${fmtPrice(m.last_round.end_price)}
+    (pool ${m.last_round.up_total + m.last_round.down_total})</div>` : "";
+  const rules = sig ? sig.rules.map(x =>
+    `<li>${x.rule}: ${x.points}/${x.max} — ${x.reason}</li>`).join("") : "";
+  return `<article class="card" data-pool="${m.pool}">
+    <h2>${m.name}</h2>
+    <div class="sub">${m.dex} · liq ${fmtUsd(m.liquidity_usd)} · 24h vol ${fmtUsd(m.volume_h24_usd)}</div>
+    <div class="price">$${fmtPrice(m.price)}
+      <span class="chg ${chg >= 0 ? 'up' : 'down'}" style="font-size:13px">${chg >= 0 ? '▲' : '▼'} ${Math.abs(chg).toFixed(1)}% 24h</span></div>
+    <canvas class="spark"></canvas>
+    <div class="bar"><i style="width:0%"></i></div>
+    <div class="roundline"><span>Round <b>#${r.id}</b> · start <b>$${fmtPrice(r.start_price)}</b></span>
+      <span class="cd"></span></div>
+    <div class="sides">
+      <div class="side up"><div class="tot">${r.up_total} ↑</div>
+        <div class="mult">${r.up_multiplier ? 'pays ~' + r.up_multiplier + '×' : 'no bets yet'}</div>
+        <button class="btn-up" data-side="UP" ${r.betting_open ? '' : 'disabled'}>BET UP</button></div>
+      <div class="side down"><div class="tot">${r.down_total} ↓</div>
+        <div class="mult">${r.down_multiplier ? 'pays ~' + r.down_multiplier + '×' : 'no bets yet'}</div>
+        <button class="btn-down" data-side="DOWN" ${r.betting_open ? '' : 'disabled'}>BET DOWN</button></div>
+    </div>
+    ${myBets ? `<div class="mybets">My bets this round:${myBets}</div>` : ""}
+    ${last}
+    <div class="signal">Scout signal:
+      ${sig ? `<span class="badge ${sig.verdict === 'WATCH' ? 'watch' : 'skip'}">${sig.verdict} ${sig.score}/100</span>
+      <details><summary>why this score?</summary><ul>${rules}</ul></details>`
+      : '<span class="sub">scoring…</span>'}
+    </div>
+  </article>`;
+}
+function render(state) {
+  lastState = state;
+  clockOffset = state.now - Date.now() / 1000;
+  const p = state.player;
+  $("p-name").textContent = p.name;
+  $("p-balance").textContent = p.balance.toLocaleString();
+  $("p-score").textContent = p.score.toLocaleString();
+  $("p-streak").textContent = p.streak + " (best " + p.best_streak + ")";
+  $("p-wl").textContent = p.wins + " / " + p.losses;
+  $("btn-faucet").style.display = p.balance < 200 ? "" : "none";
+  $("round-info").textContent = state.markets_live
+    ? "rounds: " + state.round_seconds + "s · winners split the losing pool · one-sided rounds pay " + state.house_multiplier + "×"
+    : "";
+  $("warm").style.display = state.markets_live ? "none" : "";
+  const wrap = $("markets");
+  wrap.innerHTML = state.markets.map(marketCard).join("");
+  wrap.querySelectorAll("article").forEach((el, i) => {
+    const m = state.markets[i];
+    drawSpark(el.querySelector("canvas.spark"), m.price_history,
+              m.round.start_price);
+    el.querySelectorAll("button[data-side]").forEach(b =>
+      b.addEventListener("click", () => bet(m.pool, b.dataset.side)));
+  });
+  $("board").innerHTML = state.leaderboard.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${r.name}</td><td><b>${r.score.toLocaleString()}</b></td>
+     <td>${r.wins}/${r.losses}</td><td>${r.best_streak}</td>
+     <td>${r.balance.toLocaleString()}</td></tr>`).join("");
+  $("history").innerHTML = state.history.length ? state.history.map(h =>
+    `<div><b>${h.pool_name || h.pool.slice(0, 8) + "…"}</b> round #${h.round_id}:
+     <b class="${h.result === 'UP' ? 'won' : h.result === 'DOWN' ? 'lost' : ''}">${h.result}</b>
+     ${fmtPrice(h.start_price)} → ${fmtPrice(h.end_price)} ·
+     pool ${h.up_total + h.down_total} · ${h.settled_at || ""}</div>`).join("")
+    : "<div>No settled rounds yet — the first one lands soon.</div>";
+  $("mybets").innerHTML = state.my_recent_bets.length ? state.my_recent_bets.map(b =>
+    `<div>#${b.round_id} <b>${b.amount}</b> on <b>${b.side}</b> —
+     <span class="${b.status}">${b.status}${b.status === 'won' ? ' +' + (b.payout - b.amount) : ''}</span></div>`).join("")
+    : "<div>No bets yet. Pick a side above.</div>";
+  tickCountdowns();
+}
+function tickCountdowns() {
+  if (!lastState) return;
+  const now = Date.now() / 1000 + clockOffset;
+  document.querySelectorAll("#markets article").forEach((el, i) => {
+    const m = lastState.markets[i]; if (!m) return;
+    const r = m.round;
+    const left = Math.max(0, Math.floor(r.ends_at - now));
+    const mm = String(Math.floor(left / 60)), ss = String(left % 60).padStart(2, "0");
+    const cd = el.querySelector(".cd");
+    if (cd) cd.innerHTML = r.betting_open
+      ? `betting open · settles in <b>${mm}:${ss}</b>`
+      : `betting closed · settles in <b>${mm}:${ss}</b>`;
+    const bar = el.querySelector(".bar i");
+    if (bar) bar.style.width = (100 * (1 - left / lastState.round_seconds)) + "%";
+  });
+}
+async function refresh() {
+  try {
+    const r = await fetch("/api/state");
+    render(await r.json());
+  } catch (e) { /* next poll retries */ }
+}
+document.querySelectorAll(".chip").forEach(c =>
+  c.addEventListener("click", () => {
+    document.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
+    c.classList.add("on");
+    stake = parseInt(c.dataset.amt, 10);
+    $("custom-amt").value = "";
+  }));
+$("custom-amt").addEventListener("change", (e) => {
+  const v = parseInt(e.target.value, 10);
+  if (v > 0) { stake = v; document.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); }
+});
+$("btn-name").addEventListener("click", async () => {
+  const name = prompt("Leaderboard name:");
+  if (!name) return;
+  try { await post("/api/name", {name}); refresh(); } catch (e) { toast(e.message); }
+});
+$("btn-faucet").addEventListener("click", async () => {
+  try { await post("/api/faucet", {}); toast("Faucet granted: +1,000 play credits"); refresh(); }
+  catch (e) { toast(e.message); }
+});
+setInterval(tickCountdowns, 250);
+setInterval(refresh, 2500);
+refresh();
+</script>
+</body>
+</html>
