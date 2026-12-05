@@ -24,6 +24,7 @@ import json
 import os
 import secrets
 import sqlite3
+import sys
 import threading
 import time
 import urllib.error
@@ -555,6 +556,20 @@ class Store:
                     "down_total": down_total, "bets": len(bets),
                     "paid_out": paid_out}
 
+    def stale_open_rounds(self, before_round_id):
+        """Rounds from an earlier process that never settled.
+
+        Returns [(pool, round_id)] with no result and round_id older
+        than the given one. Their bets are still 'open' with stakes
+        deducted, so the caller should VOID-refund them at startup.
+        """
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT pool, round_id FROM rounds WHERE result IS NULL "
+                "AND round_id < ? ORDER BY round_id", (before_round_id,)
+            ).fetchall()
+            return [(r["pool"], r["round_id"]) for r in rows]
+
     def leaderboard(self, limit=15):
         with self._lock:
             rows = self.db.execute(
@@ -761,6 +776,15 @@ class Game:
                 time.sleep(20)
         self.store.save_market_names(
             [{"address": m.address, "name": m.name} for m in self.markets])
+        # Restart recovery: rounds a previous process left unsettled
+        # (elapsed while the server was down) can never get an honest
+        # end price - VOID them so open stakes are refunded, not lost.
+        stale = self.store.stale_open_rounds(self.round_id_now())
+        for pool, rid in stale:
+            summary = self.store.settle_round(pool, rid, None)
+            if summary and summary["bets"]:
+                print(f"recovered stale round {pool[:8]}.. #{rid}: "
+                      f"VOID, refunded {summary['bets']} bet(s)")
         for m in self.markets:
             try:
                 self.seed_history(m)
@@ -972,6 +996,13 @@ class Handler(BaseHTTPRequestHandler):
                         {"error": "betting is closed for this round"},
                         status=400, new_session=new_cookie)
                 rnd = GAME.store.get_round(pool, rid)
+                if rnd is None and market.price and market.price > 0:
+                    # The poll loop may not have ticked yet in the
+                    # first moments of a round; open it lazily with
+                    # the market's latest price (the same price the
+                    # tick would lock) instead of bouncing the bet.
+                    GAME.store.ensure_round(pool, rid, market.price)
+                    rnd = GAME.store.get_round(pool, rid)
                 if rnd is None or rnd["start_price"] is None:
                     return self.send_json(
                         {"error": "round not open yet - try again in a "
@@ -1012,6 +1043,12 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global GAME
+    # stdout is block-buffered when redirected to a file; line-buffer
+    # it so startup/recovery log lines actually appear in real time.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     api = Api()
     store = Store(DB_FILE)
     GAME = Game(api, store)
